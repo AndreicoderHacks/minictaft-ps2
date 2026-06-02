@@ -82,7 +82,7 @@ static int player_blockSolid(Level *lv, int tx, int ty) {
     int tile = world_getTile(lv, tx, ty);
     int data = world_getData(lv, tx, ty);
     if (tile == TILE_DOOR) return data == 200; // 200 inchisa, 201 deschisa
-    if (tile == TILE_WORKBENCH || tile == TILE_FURNACE) return 1;
+    if (tile == TILE_WORKBENCH || tile == TILE_FURNACE || tile == TILE_CHEST || tile == TILE_BED) return 1;
     if ((tile == TILE_WOOD || tile == TILE_STONE) && data >= 200) return 1;
     return 0;
 }
@@ -96,10 +96,12 @@ static int player_canStand(Level *lv, int px, int py) {
 
 static void regenerate_surface(Level *lv) {
     int added = 0;
-    for (int i = 0; i < 30 && added < 8; i++) {
+    for (int i = 0; i < 120 && added < 18; i++) {
         int tx = rng_range(2, WORLD_W-2);
         int ty = rng_range(2, WORLD_H-2);
-        if (world_getTile(lv, tx, ty) == TILE_GRASS) {
+        int t = world_getTile(lv, tx, ty);
+        int d = world_getData(lv, tx, ty);
+        if (t == TILE_GRASS && d < 200) {
             world_setTile(lv, tx, ty, TILE_TREE, 6);
             added++;
         }
@@ -108,15 +110,17 @@ static void regenerate_surface(Level *lv) {
 
 static void regenerate_cave(Level *lv, int depth) {
     int added = 0;
-    for (int i = 0; i < 40 && added < 10; i++) {
+    for (int i = 0; i < 160 && added < 24; i++) {
         int tx = rng_range(2, WORLD_W-2);
         int ty = rng_range(2, WORLD_H-2);
-        if (world_getTile(lv, tx, ty) == TILE_STONE) {
+        int t = world_getTile(lv, tx, ty);
+        int d = world_getData(lv, tx, ty);
+        if ((t == TILE_STONE || t == TILE_DIRT) && d < 200) {
             int type = TILE_ROCK_ORE;
             if (depth == 1 && rng_range(0, 3) == 0) type = TILE_IRON_ORE;
             if (depth == 2 && rng_range(0, 3) == 0) type = TILE_GOLD_ORE;
             if (depth >= 3 && rng_range(0, 4) == 0) type = TILE_GEM_ORE;
-            world_setTile(lv, tx, ty, type, 12);
+            world_setTile(lv, tx, ty, type, 16);
             added++;
         }
     }
@@ -159,6 +163,21 @@ static void player_mineTile(GameState *gs, int tx, int ty) {
         case TILE_TORCH:
             world_setTile(lv, tx, ty, TILE_GRASS, 0);
             player_addItem(gs, ITEM_TORCH, 1);
+            break;
+        case TILE_BED:
+            if (gs->dayTime >= DAY_LENGTH) {
+                gs->dayTime = 0;
+                gs->player.health += 3;
+                if (gs->player.health > gs->player.maxHealth)
+                    gs->player.health = gs->player.maxHealth;
+            } else {
+                world_setTile(lv, tx, ty, TILE_GRASS, 0);
+                player_addItem(gs, ITEM_BED, 1);
+            }
+            break;
+        case TILE_CHEST:
+            world_setTile(lv, tx, ty, TILE_GRASS, 0);
+            player_addItem(gs, ITEM_CHEST, 1);
             break;
         case TILE_STONE:
             if (data <= 0 || data >= 200) data = 4;
@@ -221,11 +240,22 @@ static void player_mineTile(GameState *gs, int tx, int ty) {
             gs->state = STATE_CRAFTING;
             break;
         case TILE_FURNACE:
-            // Smelt if we have coal+ore
-            if (player_hasItem(gs, ITEM_COAL, 1) && player_hasItem(gs, ITEM_IRON, 1)) {
+            // Furnace progression: Coal + Stone -> Iron, Coal + Iron -> Gold, Coal + Gold -> Gem.
+            if (player_hasItem(gs, ITEM_COAL, 1) && player_hasItem(gs, ITEM_GOLD, 1)) {
+                player_removeItem(gs, ITEM_COAL, 1);
+                player_removeItem(gs, ITEM_GOLD, 1);
+                player_addItem(gs, ITEM_GEM, 1);
+            } else if (player_hasItem(gs, ITEM_COAL, 1) && player_hasItem(gs, ITEM_IRON, 1)) {
                 player_removeItem(gs, ITEM_COAL, 1);
                 player_removeItem(gs, ITEM_IRON, 1);
+                player_addItem(gs, ITEM_GOLD, 1);
+            } else if (player_hasItem(gs, ITEM_COAL, 1) && player_hasItem(gs, ITEM_STONE, 3)) {
+                player_removeItem(gs, ITEM_COAL, 1);
+                player_removeItem(gs, ITEM_STONE, 3);
                 player_addItem(gs, ITEM_IRON, 1);
+            } else {
+                world_setTile(lv, tx, ty, TILE_GRASS, 0);
+                player_addItem(gs, ITEM_FURNACE, 1);
             }
             break;
         case TILE_WHEAT:
@@ -248,11 +278,13 @@ static void player_mineTile(GameState *gs, int tx, int ty) {
                 gs->player.level = gs->currentLevel;
                 regenerate_cave(&gs->levels[gs->currentLevel], gs->currentLevel);
                 // Spawn player near stairs up on new level
-                for (int y = 0; y < WORLD_H && !gs->player.alive; y++) {
+                for (int y = 0; y < WORLD_H; y++) {
                     for (int x = 0; x < WORLD_W; x++) {
                         if (world_getTile(&gs->levels[gs->currentLevel], x, y) == TILE_STAIRS_UP) {
                             gs->player.x = x * TILE_SIZE + 8;
                             gs->player.y = y * TILE_SIZE + 8;
+                            y = WORLD_H;
+                            break;
                         }
                     }
                 }
@@ -389,8 +421,7 @@ void player_tick(GameState *gs) {
             player_removeItem(gs, ITEM_BREAD, 1);
             p->health += 4;
             if (p->health > p->maxHealth) p->health = p->maxHealth;
-        } else if (item == ITEM_BED) {
-            // Bed: skip night and heal a little. No placement yet, very stable.
+        } else if (item == ITEM_BED && gs->dayTime >= DAY_LENGTH) {
             if (gs->dayTime >= DAY_LENGTH) {
                 gs->dayTime = 0;
                 p->health += 3;
@@ -398,7 +429,9 @@ void player_tick(GameState *gs) {
             }
         } else if (item == ITEM_WOOD || item == ITEM_STONE ||
                    item == ITEM_WORKBENCH || item == ITEM_FURNACE ||
-                   item == ITEM_DOOR || item == ITEM_TORCH) {
+                   item == ITEM_DOOR || item == ITEM_TORCH ||
+                   item == ITEM_BED || item == ITEM_CHEST ||
+                   item == ITEM_PLANK) {
             // Place workbench
             int fx = ptx, fy = pty;
             switch(p->dir) {
@@ -410,13 +443,17 @@ void player_tick(GameState *gs) {
             if (!world_isSolid(world_getTile(lv, fx, fy))) {
                 int placeTile = TILE_WORKBENCH;
                 if (item == ITEM_WOOD) placeTile = TILE_WOOD;
+                else if (item == ITEM_PLANK) placeTile = TILE_WOOD;
                 else if (item == ITEM_STONE) placeTile = TILE_STONE;
                 else if (item == ITEM_FURNACE) placeTile = TILE_FURNACE;
                 else if (item == ITEM_DOOR) placeTile = TILE_DOOR;
                 else if (item == ITEM_TORCH) placeTile = TILE_TORCH;
+                else if (item == ITEM_BED) placeTile = TILE_BED;
+                else if (item == ITEM_CHEST) placeTile = TILE_CHEST;
                 int placeData = (item == ITEM_WOOD || item == ITEM_STONE ||
                                  item == ITEM_WORKBENCH || item == ITEM_FURNACE ||
-                                 item == ITEM_DOOR) ? 200 : 0;
+                                 item == ITEM_DOOR || item == ITEM_BED ||
+                                 item == ITEM_CHEST || item == ITEM_PLANK) ? 200 : 0;
                 world_setTile(lv, fx, fy, placeTile, placeData);
                 player_removeItem(gs, item, 1);
             }

@@ -4,6 +4,25 @@ static GameState gs;
 static GameState quickSave;
 static int quickSaveValid = 0;
 
+static int save_usb(GameState *src) {
+    FILE *f = fopen("mass:/MINICRFT.SAV", "wb");
+    if (!f) return 0;
+    int ok = (fwrite(src, sizeof(GameState), 1, f) == 1);
+    fclose(f);
+    return ok;
+}
+
+static int load_usb(GameState *dst) {
+    FILE *f = fopen("mass:/MINICRFT.SAV", "rb");
+    if (!f) return 0;
+    GameState tmp;
+    int ok = (fread(&tmp, sizeof(GameState), 1, f) == 1);
+    fclose(f);
+    if (!ok) return 0;
+    memcpy(dst, &tmp, sizeof(GameState));
+    return 1;
+}
+
 void game_init(GameState *gs2) {
     memset(gs2, 0, sizeof(GameState));
     gs2->state = STATE_MENU;
@@ -41,15 +60,22 @@ void game_tick(GameState *gs2) {
 
     // Select = quick save. Start + Select = quick load.
     if (input_pressed(gs2, PAD_SELECT)) {
-        if ((gs2->padCurrent & PAD_START) && quickSaveValid) {
-            GameState loaded = quickSave;
-            memcpy(gs2, &loaded, sizeof(GameState));
-            gs2->saveMessageTimer = 120;
+        if (gs2->padCurrent & PAD_START) {
+            if (load_usb(gs2)) {
+                gs2->saveMessageTimer = 120;
+                gs2->hasQuickSave = 1;
+            } else if (quickSaveValid) {
+                GameState loaded = quickSave;
+                memcpy(gs2, &loaded, sizeof(GameState));
+                gs2->saveMessageTimer = 120;
+            }
         } else {
             quickSave = *gs2;
             quickSave.hasQuickSave = 1;
+            quickSave.saveMessageTimer = 0;
             quickSaveValid = 1;
-            gs2->hasQuickSave = 1;
+            gs2->hasQuickSave = save_usb(gs2);
+            if (!gs2->hasQuickSave) gs2->hasQuickSave = 1; // RAM save still worked
             gs2->saveMessageTimer = 120;
         }
     }
@@ -110,8 +136,6 @@ int main(void) {
 
     gsKit_init_screen(gsGlobal);
     gsKit_mode_switch(gsGlobal, GS_ONESHOT);
-
-    atlas_load(gsGlobal);
 
     input_init();
     rng_seed(0xCAFE1234);

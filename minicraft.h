@@ -83,6 +83,7 @@
 #define TILE_HARDROCK   24
 #define TILE_DOOR       25
 #define TILE_TORCH      26
+#define TILE_BED        27
 
 // ---- Entity types ----
 #define ENT_PLAYER      0
@@ -120,7 +121,9 @@
 #define ITEM_BED        24
 #define ITEM_DOOR       25
 #define ITEM_TORCH      26
-#define ITEM_COUNT      27
+#define ITEM_PLANK      27
+#define ITEM_CHEST      28
+#define ITEM_COUNT      29
 
 // ---- Directions ----
 #define DIR_UP          0
@@ -321,6 +324,8 @@ int  input_held(GameState *gs, u32 button);
 int  crafting_canCraft(GameState *gs, int recipe);
 void crafting_doCraft(GameState *gs, int recipe);
 void crafting_getResult(int recipe, int *item, int *count);
+void crafting_getIngredient(int recipe, int slot, int *item, int *count);
+int  crafting_getMaxCraftable(GameState *gs, int recipe);
 const char* crafting_getName(int recipe);
 int  crafting_getRecipeCount(void);
 
@@ -335,10 +340,5 @@ int  rng_range(int min, int max);
 int brightness_day(int dayTime);
 const char* item_getName(int item);
 u64  item_getColor(int item);
-
-// texture atlas
-extern GSTEXTURE *g_atlas;
-void atlas_load(GSGLOBAL *gsGlobal);
-void draw_sprite(GSGLOBAL *g, int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh);
 
 #endif // MINICRAFT_H

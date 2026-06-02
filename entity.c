@@ -119,8 +119,12 @@ void zombie_ai(GameState *gs, int idx) {
         !world_isSolid(world_getTile(lv, e->x/TILE_SIZE, ty2)))
         e->y = ny;
 
-    // Attack player if adjacent
-    if (dist2 < (TILE_SIZE * 2) * (TILE_SIZE * 2)) {
+    // Attack player only on real overlap, not through walls.
+    dx = p->x - e->x;
+    dy = p->y - e->y;
+    if (dx < 0) dx = -dx;
+    if (dy < 0) dy = -dy;
+    if (dx < 7 && dy < 9) {
         if ((gs->tickCount & 31) == 0) {
             player_hurt(gs, 1);
         }
@@ -177,7 +181,9 @@ void slime_ai(GameState *gs, int idx) {
 
     // Damage player on contact
     int ddx = p->x - e->x, ddy = p->y - e->y;
-    if (ddx*ddx + ddy*ddy < (TILE_SIZE + 4) * (TILE_SIZE + 4)) {
+    if (ddx < 0) ddx = -ddx;
+    if (ddy < 0) ddy = -ddy;
+    if (ddx < 7 && ddy < 9) {
         if ((gs->tickCount & 31) == 0) player_hurt(gs, 1);
     }
 }
@@ -230,8 +236,12 @@ void airwizard_ai(GameState *gs, int idx) {
     // Reset spell count periodically
     if (e->ai_timer % 120 == 0) e->spellCount = 0;
 
-    // Contact damage
-    if (dist2 < (TILE_SIZE + 8) * (TILE_SIZE + 8)) {
+    // Contact damage only on overlap.
+    dx = p->x - e->x;
+    dy = p->y - e->y;
+    if (dx < 0) dx = -dx;
+    if (dy < 0) dy = -dy;
+    if (dx < 8 && dy < 10) {
         if ((gs->tickCount & 15) == 0) player_hurt(gs, 3);
     }
 

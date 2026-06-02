@@ -139,7 +139,7 @@ const char* item_getName(int item) {
         "Wheat","Bread","Apple",
         "Wood Pick","Stone Pick","Iron Pick","Gold Pick","Gem Pick",
         "Wood Sword","Stone Sword","Iron Sword","Gold Sword","Gem Sword",
-        "Workbench","Furnace","Lantern","Seeds","Coal","Bed","Door","Torch"
+        "Workbench","Furnace","Lantern","Seeds","Coal","Bed","Door","Torch","Planks","Chest"
     };
     if (item < 0 || item >= ITEM_COUNT) return "???";
     return names[item];
@@ -159,6 +159,8 @@ u64 item_getColor(int item) {
         case ITEM_BED:          return GS_SETREG_RGBAQ(180,40,60,0x80,0);
         case ITEM_DOOR:         return COL_BROWN;
         case ITEM_TORCH:        return COL_ORANGE;
+        case ITEM_PLANK:        return GS_SETREG_RGBAQ(180,115,55,0x80,0);
+        case ITEM_CHEST:        return GS_SETREG_RGBAQ(160,95,35,0x80,0);
         case ITEM_WOOD_SWORD:
         case ITEM_WOOD_TOOL:    return COL_BROWN;
         case ITEM_STONE_SWORD:
@@ -233,6 +235,15 @@ static void draw_item_icon(GSGLOBAL *g, int item, int x, int y) {
             draw_rect(g, x+7, y+5, 2, 9, COL_BROWN);
             draw_rect(g, x+5, y+2, 6, 5, COL_ORANGE);
             break;
+        case ITEM_PLANK:
+            draw_rect(g, x+2, y+3, 12, 10, GS_SETREG_RGBAQ(180,115,55,0x80,0));
+            draw_rect(g, x+2, y+7, 12, 2, GS_SETREG_RGBAQ(95,55,25,0x80,0));
+            break;
+        case ITEM_CHEST:
+            draw_rect(g, x+2, y+4, 12, 9, GS_SETREG_RGBAQ(150,90,35,0x80,0));
+            draw_rect(g, x+2, y+7, 12, 2, GS_SETREG_RGBAQ(80,45,20,0x80,0));
+            draw_rect(g, x+7, y+7, 2, 3, COL_YELLOW);
+            break;
         default:
             draw_rect(g, x+3, y+3, 10, 10, c);
             break;
@@ -247,60 +258,125 @@ static void draw_count(GSGLOBAL *g, int count, int x, int y) {
     draw_text(g, buf, x, y, COL_WHITE);
 }
 
-// ---- TILE RENDERER ----
-void render_tile(GSGLOBAL *g, int tile, int px, int py, int bright) {
-    int s = TILE_SIZE;
-
-    // Animatie apa
-    static int waterFrame = 0;
-    static int animTimer  = 0;
-    if (++animTimer > 18) { animTimer = 0; waterFrame ^= 1; }
-
-    if (g_atlas) {
-        switch(tile) {
-            case TILE_GRASS:      draw_sprite(g, 48,  48,16,16, px,py,s,s); break;
-            case TILE_DIRT:       draw_sprite(g,  0,  32,16,16, px,py,s,s); break;
-            case TILE_SAND:       draw_sprite(g, 96,   0,16,16, px,py,s,s); break;
-            case TILE_WATER:      draw_sprite(g, 80+waterFrame*16, 48,16,16, px,py,s,s); break;
-            case TILE_LAVA:       draw_sprite(g, 80,  64,16,16, px,py,s,s); break;
-            case TILE_STONE:      draw_sprite(g,  0,   0,16,16, px,py,s,s); break;
-            case TILE_HARDROCK:   draw_sprite(g, 32,   0,16,16, px,py,s,s); break;
-            case TILE_TREE:       draw_sprite(g, 96,  64,16,16, px,py,s,s); break;
-            case TILE_ROCK_ORE:   draw_sprite(g, 32,  32,16,16, px,py,s,s); break;
-            case TILE_IRON_ORE:   draw_sprite(g,144,  16,16,16, px,py,s,s); break;
-            case TILE_GOLD_ORE:   draw_sprite(g, 80,  16,16,16, px,py,s,s); break;
-            case TILE_GEM_ORE:    draw_sprite(g,176,  16,16,16, px,py,s,s); break;
-            case TILE_STAIRS_DOWN:draw_sprite(g, 48,  16,16,16, px,py,s,s); break;
-            case TILE_STAIRS_UP:  draw_sprite(g, 64,  16,16,16, px,py,s,s); break;
-            case TILE_WORKBENCH:  draw_sprite(g,352,   0,16,16, px,py,s,s); break;
-            case TILE_FURNACE:    draw_sprite(g,368,   0,16,16, px,py,s,s); break;
-            case TILE_WHEAT:      draw_sprite(g,112,  48,16,16, px,py,s,s); break;
-            case TILE_FARMLAND:   draw_sprite(g, 96,  48,16,16, px,py,s,s); break;
-            case TILE_PORTAL:     draw_sprite(g,192,  48,16,16, px,py,s,s); break;
-            case TILE_CLOUD:      draw_sprite(g,208,  48,16,16, px,py,s,s); break;
-            case TILE_HOLE:       draw_rect(g, px,py,s,s, COL_BLACK); break;
-            default:              draw_sprite(g,  0,   0,16,16, px,py,s,s); break;
-        }
-    } else {
-        u64 col;
-        switch(tile) {
-            case TILE_GRASS:     col = COL_DARK_GREEN; break;
-            case TILE_DIRT:      col = COL_DIRT_COL;   break;
-            case TILE_SAND:      col = COL_SAND;        break;
-            case TILE_WATER:     col = COL_BLUE;        break;
-            case TILE_LAVA:      col = COL_LAVA_COL;    break;
-            case TILE_STONE:     col = COL_STONE_COL;   break;
-            case TILE_HARDROCK:  col = COL_DARK_GRAY;   break;
-            case TILE_TREE:      col = COL_GREEN;        break;
-            default:             col = COL_DARK_GRAY;    break;
-        }
-        draw_rect(g, px, py, s, s, col);
+static int inventory_count(GameState *gs, int item) {
+    int total = 0;
+    for (int i = 0; i < INV_SIZE; i++) {
+        if (gs->inventory[i].type == item) total += gs->inventory[i].count;
     }
-
-    if (bright < 70)
-        draw_rect(g, px, py, s, s, GS_SETREG_RGBAQ(0,0,0,0x60,0));
+    return total;
 }
 
+// ---- TILE RENDERER ----
+void render_tile(GSGLOBAL *g, int tile, int px, int py, int bright) {
+    int x = px, y = py, s = TILE_SIZE;
+    u64 col;
+
+    switch(tile) {
+        case TILE_GRASS:     col = (bright < 70) ? GS_SETREG_RGBAQ(8,45,18,0x80,0) : COL_DARK_GREEN; break;
+        case TILE_DIRT:      col = (bright < 70) ? GS_SETREG_RGBAQ(70,45,30,0x80,0) : COL_DIRT_COL;   break;
+        case TILE_SAND:      col = (bright < 70) ? GS_SETREG_RGBAQ(105,95,65,0x80,0) : COL_SAND;      break;
+        case TILE_WATER:     col = (bright < 70) ? GS_SETREG_RGBAQ(15,30,95,0x80,0) : COL_BLUE;       break;
+        case TILE_LAVA:      col = COL_LAVA_COL;    break;
+        case TILE_STONE:     col = (bright < 70) ? GS_SETREG_RGBAQ(75,75,85,0x80,0) : COL_STONE_COL;  break;
+        case TILE_HARDROCK:  col = COL_DARK_GRAY;   break;
+        case TILE_TREE:      col = (bright < 70) ? GS_SETREG_RGBAQ(15,70,20,0x80,0) : COL_GREEN;      break;
+        case TILE_WOOD:      col = COL_BROWN;        break;
+        case TILE_ROCK_ORE:  col = COL_GRAY;         break;
+        case TILE_IRON_ORE:  col = GS_SETREG_RGBAQ(200,160,120,0x80,0); break;
+        case TILE_GOLD_ORE:  col = COL_YELLOW;       break;
+        case TILE_GEM_ORE:   col = COL_CYAN;         break;
+        case TILE_STAIRS_DOWN: col = GS_SETREG_RGBAQ(180,140,80,0x80,0); break;
+        case TILE_STAIRS_UP:   col = GS_SETREG_RGBAQ(220,200,120,0x80,0); break;
+        case TILE_HOLE:      col = COL_BLACK;        break;
+        case TILE_WORKBENCH: col = COL_BROWN;        break;
+        case TILE_FURNACE:   col = COL_STONE_COL;    break;
+        case TILE_CHEST:     col = GS_SETREG_RGBAQ(150,90,35,0x80,0); break;
+        case TILE_DOOR:      col = COL_BROWN;        break;
+        case TILE_TORCH:     col = COL_DIRT_COL;     break;
+        case TILE_BED:       col = GS_SETREG_RGBAQ(150,40,55,0x80,0); break;
+        case TILE_FARMLAND:  col = GS_SETREG_RGBAQ(100,60,20,0x80,0); break;
+        case TILE_WHEAT:     col = COL_YELLOW;       break;
+        case TILE_PORTAL:    col = COL_PURPLE;       break;
+        case TILE_CLOUD:     col = COL_WHITE;        break;
+        default:             col = COL_DARK_GRAY;    break;
+    }
+
+    draw_rect(g, x, y, s, s, col);
+
+    // Detalii pixel-art ieftine. Sunt intentionat putine, ca sa ramana stabil pe PS2.
+    int h = ((x >> 4) * 37 + (y >> 4) * 17) & 7;
+    switch(tile) {
+        case TILE_GRASS:
+            if (h == 0) {
+                draw_rect(g, x+3, y+4, 2, 2, GS_SETREG_RGBAQ(70,150,45,0x80,0));
+                draw_rect(g, x+10, y+11, 2, 2, GS_SETREG_RGBAQ(35,120,30,0x80,0));
+            } else if (h == 3) {
+                draw_rect(g, x+6, y+8, 2, 2, GS_SETREG_RGBAQ(80,160,55,0x80,0));
+            }
+            break;
+        case TILE_DIRT:
+            if (h < 3) draw_rect(g, x+4+h, y+5, 4, 2, GS_SETREG_RGBAQ(110,70,35,0x80,0));
+            break;
+        case TILE_SAND:
+            if (h < 3) draw_rect(g, x+3+h*3, y+4+h, 2, 2, GS_SETREG_RGBAQ(245,225,130,0x80,0));
+            break;
+        case TILE_WATER:
+            draw_rect(g, x, y, s, 2, GS_SETREG_RGBAQ(70,100,230,0x80,0));
+            if (h < 4) draw_rect(g, x+3+h*2, y+7, 5, 1, GS_SETREG_RGBAQ(90,140,255,0x80,0));
+            break;
+        case TILE_STONE:
+        case TILE_HARDROCK:
+            draw_rect(g, x, y, s, 2, GS_SETREG_RGBAQ(190,190,190,0x80,0));
+            if (h < 3) draw_rect(g, x+3+h*2, y+9, 5, 2, GS_SETREG_RGBAQ(100,100,100,0x80,0));
+            break;
+        case TILE_TREE:
+            draw_rect(g, x+6, y+8, 4, 8, COL_BROWN);
+            draw_rect(g, x+2, y+2, 12, 10, GS_SETREG_RGBAQ(35,145,35,0x80,0));
+            draw_rect(g, x+5, y, 8, 8, GS_SETREG_RGBAQ(55,175,55,0x80,0));
+            break;
+        case TILE_WOOD:
+            draw_rect(g, x, y+3, s, 2, GS_SETREG_RGBAQ(95,55,25,0x80,0));
+            draw_rect(g, x, y+10, s, 2, GS_SETREG_RGBAQ(95,55,25,0x80,0));
+            draw_rect(g, x+6, y, 2, s, GS_SETREG_RGBAQ(170,105,45,0x80,0));
+            break;
+        case TILE_WORKBENCH:
+            draw_rect(g, x+2, y+2, 12, 12, GS_SETREG_RGBAQ(170,105,45,0x80,0));
+            draw_rect(g, x+2, y+7, 12, 2, GS_SETREG_RGBAQ(90,55,25,0x80,0));
+            draw_rect(g, x+7, y+2, 2, 12, GS_SETREG_RGBAQ(90,55,25,0x80,0));
+            break;
+        case TILE_FURNACE:
+            draw_rect(g, x+3, y+3, 10, 10, COL_DARK_GRAY);
+            draw_rect(g, x+5, y+6, 6, 4, COL_BLACK);
+            break;
+        case TILE_CHEST:
+            draw_rect(g, x+2, y+5, 12, 8, GS_SETREG_RGBAQ(150,90,35,0x80,0));
+            draw_rect(g, x+2, y+8, 12, 2, GS_SETREG_RGBAQ(80,45,20,0x80,0));
+            draw_rect(g, x+7, y+8, 2, 3, COL_YELLOW);
+            break;
+        case TILE_DOOR:
+            draw_rect(g, x+4, y+1, 8, 14, COL_BROWN);
+            draw_rect(g, x+10, y+8, 2, 2, COL_YELLOW);
+            break;
+        case TILE_TORCH:
+            draw_rect(g, x+7, y+5, 2, 10, COL_BROWN);
+            draw_rect(g, x+5, y+2, 6, 5, COL_ORANGE);
+            draw_rect(g, x+4, y+1, 8, 2, COL_YELLOW);
+            break;
+        case TILE_BED:
+            draw_rect(g, x+1, y+6, 14, 7, GS_SETREG_RGBAQ(170,40,55,0x80,0));
+            draw_rect(g, x+1, y+3, 6, 5, COL_WHITE);
+            draw_rect(g, x+1, y+13, 14, 2, COL_BROWN);
+            break;
+        case TILE_STAIRS_DOWN:
+        case TILE_STAIRS_UP:
+            draw_rect(g, x+3, y+4, 10, 2, COL_BROWN);
+            draw_rect(g, x+5, y+8, 8, 2, COL_BROWN);
+            draw_rect(g, x+7, y+12, 6, 2, COL_BROWN);
+            break;
+        default:
+            break;
+    }
+}
 
 // ---- ENTITY RENDERER ----
 void render_entity(GSGLOBAL *g, Entity *e, int camX, int camY) {
@@ -420,14 +496,48 @@ void render_inventory(GSGLOBAL *g, GameState *gs) {
 // ---- CRAFTING ----
 static int craftingSelected = 0;
 void render_crafting(GSGLOBAL *g, GameState *gs) {
-    int bx = SCREEN_W/2 - 140;
+    int bx = 320;
     int by = 40;
     draw_rect(g, bx, by, 280, 360, COL_DARK_GRAY);
     draw_rect(g, bx+2, by+2, 276, 356, COL_BLACK);
     draw_text(g, "CRAFTING", bx+90, by+8, COL_YELLOW);
 
+    // Panou reteta selectata
+    int ix = 24;
+    draw_rect(g, ix, by, 250, 170, COL_DARK_GRAY);
+    draw_rect(g, ix+2, by+2, 246, 166, COL_BLACK);
+
     int count = crafting_getRecipeCount();
-    for (int i = 0; i < count && i < 18; i++) {
+    if (craftingSelected >= count) craftingSelected = 0;
+
+    {
+        int resultItem, resultCount;
+        char buf[32];
+        crafting_getResult(craftingSelected, &resultItem, &resultCount);
+        draw_text(g, "RECIPE", ix+8, by+8, COL_YELLOW);
+        draw_item_icon(g, resultItem, ix+10, by+30);
+        draw_text(g, crafting_getName(craftingSelected), ix+34, by+34, COL_WHITE);
+        sprintf(buf, "MAKES x%d", resultCount);
+        draw_text(g, buf, ix+8, by+58, COL_GRAY);
+        sprintf(buf, "CAN x%d", crafting_getMaxCraftable(gs, craftingSelected));
+        draw_text(g, buf, ix+120, by+58, crafting_canCraft(gs, craftingSelected) ? COL_GREEN : COL_RED);
+
+        draw_text(g, "NEEDS", ix+8, by+84, COL_YELLOW);
+        for (int s = 0; s < 3; s++) {
+            int item, need;
+            crafting_getIngredient(craftingSelected, s, &item, &need);
+            if (item != ITEM_NONE && need > 0) {
+                int have = inventory_count(gs, item);
+                int sy = by + 104 + s * 20;
+                draw_item_icon(g, item, ix+8, sy);
+                draw_text(g, item_getName(item), ix+32, sy+4, (have >= need) ? COL_WHITE : COL_RED);
+                sprintf(buf, "%d/%d", have, need);
+                draw_text(g, buf, ix+170, sy+4, (have >= need) ? COL_GREEN : COL_RED);
+            }
+        }
+    }
+
+    for (int i = 0; i < count && i < 19; i++) {
         int sy2 = by + 24 + i*18;
         int canCraft = crafting_canCraft(gs, i);
         u64 col = (i == craftingSelected) ? COL_YELLOW :

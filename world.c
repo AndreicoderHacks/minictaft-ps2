@@ -24,6 +24,8 @@ int world_isSolid(int tile) {
         case TILE_HARDROCK:
         case TILE_WORKBENCH:
         case TILE_FURNACE:
+        case TILE_CHEST:
+        case TILE_BED:
         case TILE_DOOR:
             return 1;
         default:
